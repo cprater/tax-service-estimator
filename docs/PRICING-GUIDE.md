@@ -30,13 +30,20 @@ Think of the total price as a receipt with several line items added together:
    | Married Filing Jointly | $145 |
    | Widow(er) | $135 |
 
-2. **W-2s** — the first W-2 is included in the base fee for free (the first
-   *two* are free for Married Filing Jointly or Widow(er)). Every W-2 after
-   that adds **$10 each**.
+2. **Free income documents** — clients get 1 free "slot" (2 for Married
+   Filing Jointly or Widow(er)) applied automatically across their W-2s,
+   1099-Rs (retirement distributions), and Social Security statements —
+   whichever combination they actually have. The tool always applies the
+   free slot(s) to their **most expensive** item first, so the client gets
+   the maximum benefit regardless of which document types they bring in.
+   For example, a W-2 is normally $10 while a 1099-R is $5 — if a client has
+   one of each, the free slot is applied to the W-2, not the 1099-R, saving
+   them the most money. Every document beyond the free slot(s) is billed at
+   its normal price ($10 for W-2s, $5 for 1099-R/Social Security).
 
 3. **Forms & Documents** — each additional form or document type the client
    needs adds its own charge. Most are a flat amount per document (e.g. a
-   1099-INT adds $5 each). A few — like W-2s, Schedule E Royalties, and
+   1099-INT adds $5 each). A few — like Schedule E Royalties and
    Depreciating Assets — use "tiered" pricing where the *first one* costs
    more than each *additional one* (e.g. the first depreciating asset is $15,
    each one after that is $5). This mirrors how you've historically priced
@@ -143,6 +150,14 @@ were deliberately kept simple, flagged here for your input:
 3. The **30–40% range buffer** is currently a flat percentage applied to
    every estimate. If you'd prefer a different range (or no range at all,
    just a single number), that's a quick adjustment.
+4. **The free-slot rule (item #2 above) applies to every filing status,
+   not just MFJ/Widow(er).** Single, Head of Household, and Married Filing
+   Separately clients get 1 free slot too (previously this free slot only
+   ever applied to a W-2; now it can apply to a 1099-R or Social Security
+   statement instead, if the client has no W-2 or a cheaper W-2 situation).
+   This was a deliberate generalization of the existing rule so the "most
+   valuable item free" logic is consistent for everyone. Let us know if
+   you'd prefer the free slot restricted to W-2s only for non-MFJ filers.
 
 ---
 

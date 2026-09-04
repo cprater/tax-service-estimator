@@ -120,6 +120,9 @@ formula against real-world charges).
 ### W-2s
 - First W-2 free (Single/HOH/MFS); first **two** free for MFJ/Widow(er).
 - $10 for each additional W-2 beyond the free allotment.
+- **Updated (see "Shared Free Allotments" below):** this free allotment is
+  now shared/pooled with 1099-R and Social Security items, with the
+  highest-value item(s) freed first — not exclusively W-2s.
 
 ### Per-form / per-document add-ons
 | Form / Item | Price | Pricing type |
@@ -175,7 +178,11 @@ code rewrite.
 ```json
 {
   "baseFees": { "single": 135, "hoh": 125, "mfs": 140, "mfj": 145, "widow": 135 },
-  "w2": { "freeCount": { "default": 1, "mfj": 2, "widow": 2 }, "additionalPrice": 10 },
+  "w2": { "additionalPrice": 10 },
+  "sharedFreeAllotments": [
+    { "id": "incomeDocsFree", "freeCount": { "default": 1, "mfj": 2, "widow": 2 },
+      "members": [ { "kind": "w2" }, { "formId": "1099r" }, { "formId": "ssa" } ] }
+  ],
   "forms": [
     { "id": "1099int", "label": "1099-INT", "price": 5, "pricingType": "flat" },
     { "id": "schE_royalties", "label": "Sch E Royalties", "pricingType": "tiered", "firstPrice": 10, "additionalPrice": 5 }
@@ -193,6 +200,44 @@ code rewrite.
 - `derivedRules`: conditional logic (e.g. Form 8867 auto-added alongside
   certain credits) — see "Conditional Questions & Category Gating" below
   for the implemented condition language.
+
+## Shared Free Allotments (Implemented)
+The original rule ("first W-2 free, first two for MFJ/Widow(er)") has been
+generalized into a **shared free allotment**: a pool of free "slots" split
+across several item types rather than dedicated to one. This was requested
+specifically to make the MFJ rule "up to two free, preferring the most
+expensive item across W-2s, 1099-Rs, and Social Security" — and applied
+consistently for all filing statuses so the mechanism is uniform.
+
+- `rules.json` → `sharedFreeAllotments[]`: each entry has a `freeCount` map
+  (by filing status, with a `default`) and a `members` list identifying
+  which item types participate (`{ "kind": "w2" }` for the special W-2
+  count field, or `{ "formId": "..." }` for any flat-priced form).
+- Implemented allotment `incomeDocsFree`: `freeCount = { default: 1, mfj: 2,
+  widow: 2 }`, members = W-2 ($10/unit), 1099-R ($5/unit), Social Security
+  ($5/unit).
+- **Algorithm** (`computeSharedFreeUnits` in `calculator.ts`): expand every
+  member's count into individual units tagged with that member's unit
+  price (derived from the existing `w2.additionalPrice`/form `price` — no
+  duplicated pricing data), sort all units across the pool descending by
+  price, and mark the top `freeCount` units free. This guarantees the
+  client's free slots always go to their highest-value items, regardless
+  of which document types they actually have.
+- Pricing (`calculateEstimate`) subtracts each member's free-unit count
+  from its raw count before pricing, for both the special W-2 line and any
+  form in `rules.forms` that appears as a pool member.
+- **Behavior change flagged for the CPA client:** because the pool now
+  includes 1099-R/Social Security (not just W-2), *all* filing statuses
+  (not only MFJ/Widow(er)) can now get their one free slot applied to a
+  1099-R or Social Security item instead of a W-2, if that's the client's
+  higher-value item. Previously only W-2s were ever free. Documented in
+  `PRICING-GUIDE.md` §6 as an open item in case the CPA wants this
+  restricted to MFJ/Widow(er) only.
+- Adding a form to the shared pool, or changing free counts, is a
+  `rules.json`-only change — no calculator code changes needed.
+- Tests: `calculator.test.ts` → "shared free allotment (W-2s, 1099-R,
+  Social Security)" describe block (4 tests) covering MFJ with/without
+  W-2s and single-filer tie-breaking behavior.
 
 ## Conditional Questions & Category Gating (Implemented)
 To support questions that only appear once "unlocked" by other answers, and
@@ -338,6 +383,12 @@ an estimate only and final pricing is set by the CPA.
       (discards incompatible saved localStorage progress automatically).
 - [x] Added 9 new unit tests covering gating, visibility, and the Form 8867
       auto-add/no-double-charge behavior (20 tests total, all passing)
+- [x] Generalized the W-2 free allotment into a shared pool across W-2s,
+      1099-R, and Social Security, freeing the highest-value item(s) first
+      (MFJ/Widow(er): 2 free; all others: 1 free) — see "Shared Free
+      Allotments" section above. Added 4 more unit tests (24 tests total,
+      all passing). Flagged as a behavior change for other filing statuses
+      in `PRICING-GUIDE.md`.
 
 ## Implementation Notes
 - Project lives in `client/` (Vite + React + TypeScript + MUI + Redux

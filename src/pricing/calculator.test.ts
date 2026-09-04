@@ -39,6 +39,47 @@ describe('calculateEstimate', () => {
     expect(w2Line?.amount).toBe(20); // 2 billable at $10 each
   });
 
+  describe('shared free allotment (W-2s, 1099-R, Social Security)', () => {
+    it('MFJ: applies both free slots to W-2s ($10 each) over 1099-R/SSA ($5 each)', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'mfj', w2Count: 1, formCounts: { '1099r': 1, ssa: 1 } }),
+      );
+      // Both free slots go to the highest-value items: the 1 W-2 is free,
+      // and the next-highest-value unit (1099-R or SSA, tied at $5) is free
+      // too, leaving exactly one $5 item billable.
+      expect(result.lineItems.find((i) => i.id === 'w2')).toBeUndefined();
+      const billable = result.lineItems.filter((i) => i.id === '1099r' || i.id === 'ssa');
+      expect(billable).toHaveLength(1);
+      expect(billable[0].amount).toBe(5);
+    });
+
+    it('MFJ: with no W-2s, frees the two highest-value 1099-R/SSA units instead', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'mfj', w2Count: 0, formCounts: { '1099r': 2, ssa: 2 } }),
+      );
+      // 4 units total at $5 each, 2 are free -> only 2 remain billable ($10 total)
+      const billableTotal = result.lineItems
+        .filter((i) => i.id === '1099r' || i.id === 'ssa')
+        .reduce((sum, i) => sum + i.amount, 0);
+      expect(billableTotal).toBe(10);
+    });
+
+    it('single filer: the one free slot goes to a W-2 over a cheaper 1099-R', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'single', w2Count: 1, formCounts: { '1099r': 1 } }),
+      );
+      expect(result.lineItems.find((i) => i.id === 'w2')).toBeUndefined();
+      expect(result.lineItems.find((i) => i.id === '1099r')?.amount).toBe(5);
+    });
+
+    it('single filer with no W-2s: the one free slot applies to the 1099-R instead', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'single', w2Count: 0, formCounts: { '1099r': 1 } }),
+      );
+      expect(result.lineItems.find((i) => i.id === '1099r')).toBeUndefined();
+    });
+  });
+
   it('prices flat-rate forms by quantity', () => {
     const result = calculateEstimate(
       answers({ filingStatus: 'single', formCounts: { '1099int': 3 } }),
@@ -86,8 +127,9 @@ describe('calculateEstimate', () => {
         formCounts: { '1099div': 4, '1099r': 2, ssa: 1, schD: 1, schERentals: 1 },
       }),
     );
-    // base 135 + 20 + 10 + 5 + 15 + 25 = 210 (within the same order of magnitude as $255)
-    expect(result.subtotal).toBe(210);
+    // base 135 + 20 (1099div) + 5 (1 free unit from the shared pool applied
+    // to a 1099-R or SSA item, both $5) + 15 (schD) + 25 (schERentals) = 205
+    expect(result.subtotal).toBe(205);
   });
 
   describe('category-level gating', () => {

@@ -58,6 +58,27 @@ export interface TieredFormRule {
 
 export type FormRule = FlatFormRule | TieredFormRule;
 
+/**
+ * A single item counted toward a shared free allotment (see
+ * `SharedFreeAllotment`). `kind: 'w2'` refers to the special `w2Count`
+ * field; anything else references a normal flat-priced form by id.
+ */
+export type SharedFreeAllotmentMember = { kind: 'w2' } | { formId: string };
+
+/**
+ * A pool of "free" units shared across several item types (e.g. W-2s,
+ * 1099-Rs, Social Security), instead of each type having its own separate
+ * free allotment. The highest-value units across all member types are made
+ * free first, so the client benefits the most from the free slots
+ * regardless of which document types they actually have.
+ */
+export interface SharedFreeAllotment {
+  id: string;
+  label: string;
+  freeCount: { default: number } & Partial<Record<FilingStatus, number>>;
+  members: SharedFreeAllotmentMember[];
+}
+
 export interface GateQuestion {
   id: string;
   label: string;
@@ -103,7 +124,6 @@ export interface PricingRules {
   filingStatusLabels: Record<FilingStatus, string>;
   w2: {
     label: string;
-    freeCount: { default: number } & Partial<Record<FilingStatus, number>>;
     additionalPrice: number;
   };
   categories: Category[];
@@ -114,6 +134,8 @@ export interface PricingRules {
   };
   unpricedFields: UnpricedField[];
   derivedRules: DerivedRule[];
+  /** Pools of free units shared across several item types. See `SharedFreeAllotment`. */
+  sharedFreeAllotments: SharedFreeAllotment[];
   estimateRange: {
     lowMultiplier: number;
     highMultiplier: number;

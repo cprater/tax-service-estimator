@@ -16,7 +16,6 @@
   },
   "w2": {
     "label": "W-2s",
-    "freeCount": { "default": 1, "mfj": 2, "widow": 2 },
     "additionalPrice": 10
   },
   "categories": [
@@ -80,6 +79,18 @@
   },
   "unpricedFields": [
     { "id": "dependents", "label": "Number of Dependents", "note": "Collected for context only; no price impact yet." }
+  ],
+  "sharedFreeAllotments": [
+    {
+      "id": "incomeDocsFree",
+      "label": "Free income documents (highest-value item applied first)",
+      "freeCount": { "default": 1, "mfj": 2, "widow": 2 },
+      "members": [
+        { "kind": "w2" },
+        { "formId": "1099r" },
+        { "formId": "ssa" }
+      ]
+    }
   ],
   "derivedRules": [
     {

@@ -2,11 +2,11 @@ import rulesData from './rules.json';
 import type {
   Condition,
   EstimateBreakdown,
-  FilingStatus,
   FormRule,
   LineItem,
   PricingRules,
   QuizAnswers,
+  SharedFreeAllotmentMember,
 } from './types';
 
 export const rules = rulesData as unknown as PricingRules;
@@ -23,11 +23,6 @@ export function createInitialAnswers(): QuizAnswers {
   };
 }
 
-function getW2FreeCount(filingStatus: FilingStatus): number {
-  const { freeCount } = rules.w2;
-  return freeCount[filingStatus] ?? freeCount.default;
-}
-
 function priceForFormRule(rule: FormRule, count: number): number {
   if (count <= 0) return 0;
   if (rule.pricingType === 'flat') {
@@ -35,6 +30,65 @@ function priceForFormRule(rule: FormRule, count: number): number {
   }
   // tiered: first unit priced separately, remainder at additionalPrice each
   return rule.firstPrice + rule.additionalPrice * (count - 1);
+}
+
+/** Stable key identifying a shared-free-allotment member across the app. */
+function memberKey(member: SharedFreeAllotmentMember): string {
+  return 'kind' in member ? member.kind : member.formId;
+}
+
+/** How many of this member type the client has entered (w2Count or a formCounts lookup). */
+function memberCount(member: SharedFreeAllotmentMember, answers: QuizAnswers): number {
+  if ('kind' in member) return answers.w2Count;
+  return answers.formCounts[member.formId] ?? 0;
+}
+
+/**
+ * The per-unit price used to rank members for "most valuable first" free
+ * allotment — derived from existing pricing definitions (w2's additional
+ * price, or a form's flat/tiered-additional price) so there's a single
+ * source of truth and no risk of the two drifting apart.
+ */
+function memberUnitPrice(member: SharedFreeAllotmentMember): number {
+  if ('kind' in member) return rules.w2.additionalPrice;
+  const rule = rules.forms.find((f) => f.id === member.formId);
+  if (!rule) return 0;
+  return rule.pricingType === 'flat' ? rule.price : rule.additionalPrice;
+}
+
+/**
+ * Computes, for each shared free allotment in rules.json, how many free
+ * units apply to each member (keyed by `memberKey`). All of a client's
+ * items across the pool's members are pooled together and sorted by unit
+ * value descending, so the highest-value items (e.g. a $10 W-2 over a $5
+ * 1099-R) are the ones made free — maximizing the client's benefit rather
+ * than free-ing an arbitrary/first-encountered item.
+ */
+function computeSharedFreeUnits(answers: QuizAnswers): Record<string, number> {
+  const filingStatus = answers.filingStatus ?? 'single';
+  const freeUnitsByKey: Record<string, number> = {};
+
+  for (const allotment of rules.sharedFreeAllotments) {
+    const freeCount = allotment.freeCount[filingStatus] ?? allotment.freeCount.default;
+    if (freeCount <= 0) continue;
+
+    const units: { key: string; value: number }[] = [];
+    for (const member of allotment.members) {
+      const key = memberKey(member);
+      const count = memberCount(member, answers);
+      const value = memberUnitPrice(member);
+      for (let i = 0; i < count; i++) {
+        units.push({ key, value });
+      }
+    }
+    units.sort((a, b) => b.value - a.value);
+
+    for (const unit of units.slice(0, freeCount)) {
+      freeUnitsByKey[unit.key] = (freeUnitsByKey[unit.key] ?? 0) + 1;
+    }
+  }
+
+  return freeUnitsByKey;
 }
 
 /**
@@ -98,9 +152,15 @@ export function calculateEstimate(answers: QuizAnswers): EstimateBreakdown {
 
   const lineItems: LineItem[] = [];
 
-  // W-2s: tiered free allotment by filing status, then flat additional price
-  const freeW2Count = getW2FreeCount(filingStatus);
-  const billableW2Count = Math.max(0, answers.w2Count - freeW2Count);
+  // Shared free allotments (e.g. up to 2 free items across W-2s, 1099-Rs,
+  // and Social Security for MFJ/Widow(er)): the highest-value units across
+  // all pool members are made free first, so the client gets the maximum
+  // benefit from their free slots regardless of which document types they
+  // actually have.
+  const freeUnits = computeSharedFreeUnits(answers);
+
+  // W-2s: billable count = total minus free units assigned to w2 above
+  const billableW2Count = Math.max(0, answers.w2Count - (freeUnits.w2 ?? 0));
   if (billableW2Count > 0) {
     lineItems.push({
       id: 'w2',
@@ -116,10 +176,11 @@ export function calculateEstimate(answers: QuizAnswers): EstimateBreakdown {
   // this keeps pricing and UI visibility always in sync.
   for (const rule of rules.forms) {
     if (!isFormVisible(rule, answers)) continue;
-    const count = answers.formCounts[rule.id] ?? 0;
-    const amount = priceForFormRule(rule, count);
+    const rawCount = answers.formCounts[rule.id] ?? 0;
+    const billableCount = Math.max(0, rawCount - (freeUnits[rule.id] ?? 0));
+    const amount = priceForFormRule(rule, billableCount);
     if (amount > 0) {
-      lineItems.push({ id: rule.id, label: rule.label, quantity: count, amount });
+      lineItems.push({ id: rule.id, label: rule.label, quantity: billableCount, amount });
     }
   }
 
