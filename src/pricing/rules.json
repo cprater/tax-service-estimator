@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "baseFees": {
+    "single": 135,
+    "hoh": 125,
+    "mfs": 140,
+    "mfj": 145,
+    "widow": 135
+  },
+  "filingStatusLabels": {
+    "single": "Single",
+    "hoh": "Head of Household",
+    "mfs": "Married Filing Separately",
+    "mfj": "Married Filing Jointly",
+    "widow": "Widow(er)"
+  },
+  "w2": {
+    "label": "W-2s",
+    "freeCount": { "default": 1, "mfj": 2, "widow": 2 },
+    "additionalPrice": 10
+  },
+  "categories": [
+    { "id": "income", "label": "Income Documents" },
+    { "id": "deductionsCredits", "label": "Deductions & Credits" },
+    { "id": "businessRental", "label": "Business, Rental & Farm" },
+    { "id": "other", "label": "Other" }
+  ],
+  "forms": [
+    { "id": "w2g", "label": "W-2G (Gambling Winnings)", "category": "income", "pricingType": "flat", "price": 10 },
+    { "id": "1099int", "label": "1099-INT (Interest Income)", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "1099div", "label": "1099-DIV (Dividend Income)", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "brokerage1099", "label": "Composite 1099 (Brokerage Investment Account)", "category": "income", "pricingType": "flat", "price": 25 },
+    { "id": "1099c", "label": "1099-C (Cancellation of Debt)", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "1099g", "label": "1099-G (Unemployment Compensation)", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "1099r", "label": "1099-R (Retirement Distribution)", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "ssa", "label": "Social Security / RRTA", "category": "income", "pricingType": "flat", "price": 5 },
+    { "id": "schD", "label": "Schedule D (Asset sales outside a brokerage account — land, house, etc.)", "category": "income", "pricingType": "flat", "price": 15 },
+
+    { "id": "schA", "label": "Schedule A (Itemized Deductions)", "category": "deductionsCredits", "pricingType": "flat", "price": 40 },
+    { "id": "form1098e", "label": "1098-E (Student Loan Interest)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
+    { "id": "form1116", "label": "1116 (Foreign Tax Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
+    { "id": "form2441", "label": "2441 (Child/Dependent Care Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 15 },
+    { "id": "form4136", "label": "4136 (Credit for Federal Tax Paid on Fuels)", "category": "deductionsCredits", "pricingType": "flat", "price": 15 },
+    { "id": "form4952", "label": "4952 (Investment Interest Expense)", "category": "deductionsCredits", "pricingType": "flat", "price": 5 },
+    { "id": "form5695", "label": "5695 (Residential Energy Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 30 },
+    { "id": "form8863", "label": "8863 (Education Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 25 },
+    { "id": "form8889", "label": "8889 (Health Savings Account)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
+
+    { "id": "schC", "label": "Schedule C (Self-employed business — bookkeeping not included)", "category": "businessRental", "pricingType": "flat", "price": 50 },
+    { "id": "form8829", "label": "8829 (Home Office)", "category": "businessRental", "pricingType": "flat", "price": 20 },
+    { "id": "schERoyalties", "label": "Schedule E — Royalties", "category": "businessRental", "pricingType": "tiered", "firstPrice": 10, "additionalPrice": 5 },
+    { "id": "schERentals", "label": "Schedule E — Real Estate Rentals", "category": "businessRental", "pricingType": "flat", "price": 25 },
+    { "id": "schEK1", "label": "Schedule E — K-1", "category": "businessRental", "pricingType": "flat", "price": 40 },
+    { "id": "schF", "label": "Schedule F (Farming, not a hobby)", "category": "businessRental", "pricingType": "flat", "price": 50 },
+    { "id": "depreciatingAssets", "label": "Depreciating Assets (Business, Rental, or Farm)", "category": "businessRental", "pricingType": "tiered", "firstPrice": 15, "additionalPrice": 5 },
+
+    { "id": "form8867", "label": "8867 (Due Diligence)", "category": "other", "pricingType": "flat", "price": 25 },
+    { "id": "form8959", "label": "8959 (Additional Medicare Tax)", "category": "other", "pricingType": "flat", "price": 5 },
+    { "id": "form8960", "label": "8960 (Net Investment Income Tax)", "category": "other", "pricingType": "flat", "price": 5 },
+    { "id": "estPayments", "label": "Quarterly Estimated Payments", "category": "other", "pricingType": "flat", "price": 10 },
+    { "id": "ministerHousing", "label": "Retired Minister Housing Exclusion", "category": "other", "pricingType": "flat", "price": 25 }
+  ],
+  "flatAddons": {
+    "stateReturn": { "label": "State Tax Return", "price": 125 },
+    "rushFee": { "label": "Rush Fee", "price": 50 }
+  },
+  "unpricedFields": [
+    { "id": "dependents", "label": "Number of Dependents", "note": "Collected for context only; no price impact yet." }
+  ],
+  "derivedRules": [],
+  "estimateRange": {
+    "lowMultiplier": 1.0,
+    "highMultiplier": 1.35,
+    "note": "High end reflects observed historical deviation between calculated and actual charged fees (~30-40%)."
+  }
+}
