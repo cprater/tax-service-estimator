@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "baseFees": {
     "single": 135,
     "hoh": 125,
@@ -22,7 +22,14 @@
   "categories": [
     { "id": "income", "label": "Income Documents" },
     { "id": "deductionsCredits", "label": "Deductions & Credits" },
-    { "id": "businessRental", "label": "Business, Rental & Farm" },
+    {
+      "id": "businessRental",
+      "label": "Business, Rental & Farm",
+      "gateQuestion": {
+        "id": "hasBusinessIncome",
+        "label": "Do you have self-employment, rental, or farm income?"
+      }
+    },
     { "id": "other", "label": "Other" }
   ],
   "forms": [
@@ -39,7 +46,7 @@
     { "id": "schA", "label": "Schedule A (Itemized Deductions)", "category": "deductionsCredits", "pricingType": "flat", "price": 40 },
     { "id": "form1098e", "label": "1098-E (Student Loan Interest)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
     { "id": "form1116", "label": "1116 (Foreign Tax Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
-    { "id": "form2441", "label": "2441 (Child/Dependent Care Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 15 },
+    { "id": "form2441", "label": "2441 (Child/Dependent Care Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 15, "visibleWhen": { "dependents": { "min": 1 } } },
     { "id": "form4136", "label": "4136 (Credit for Federal Tax Paid on Fuels)", "category": "deductionsCredits", "pricingType": "flat", "price": 15 },
     { "id": "form4952", "label": "4952 (Investment Interest Expense)", "category": "deductionsCredits", "pricingType": "flat", "price": 5 },
     { "id": "form5695", "label": "5695 (Residential Energy Credit)", "category": "deductionsCredits", "pricingType": "flat", "price": 30 },
@@ -47,12 +54,19 @@
     { "id": "form8889", "label": "8889 (Health Savings Account)", "category": "deductionsCredits", "pricingType": "flat", "price": 10 },
 
     { "id": "schC", "label": "Schedule C (Self-employed business — bookkeeping not included)", "category": "businessRental", "pricingType": "flat", "price": 50 },
-    { "id": "form8829", "label": "8829 (Home Office)", "category": "businessRental", "pricingType": "flat", "price": 20 },
+    { "id": "form8829", "label": "8829 (Home Office)", "category": "businessRental", "pricingType": "flat", "price": 20, "visibleWhen": { "any": [
+      { "formId": "schC", "minCount": 1 },
+      { "formId": "schF", "minCount": 1 }
+    ] } },
     { "id": "schERoyalties", "label": "Schedule E — Royalties", "category": "businessRental", "pricingType": "tiered", "firstPrice": 10, "additionalPrice": 5 },
     { "id": "schERentals", "label": "Schedule E — Real Estate Rentals", "category": "businessRental", "pricingType": "flat", "price": 25 },
     { "id": "schEK1", "label": "Schedule E — K-1", "category": "businessRental", "pricingType": "flat", "price": 40 },
     { "id": "schF", "label": "Schedule F (Farming, not a hobby)", "category": "businessRental", "pricingType": "flat", "price": 50 },
-    { "id": "depreciatingAssets", "label": "Depreciating Assets (Business, Rental, or Farm)", "category": "businessRental", "pricingType": "tiered", "firstPrice": 15, "additionalPrice": 5 },
+    { "id": "depreciatingAssets", "label": "Depreciating Assets (Business, Rental, or Farm)", "category": "businessRental", "pricingType": "tiered", "firstPrice": 15, "additionalPrice": 5, "visibleWhen": { "any": [
+      { "formId": "schC", "minCount": 1 },
+      { "formId": "schERentals", "minCount": 1 },
+      { "formId": "schF", "minCount": 1 }
+    ] } },
 
     { "id": "form8867", "label": "8867 (Due Diligence)", "category": "other", "pricingType": "flat", "price": 25 },
     { "id": "form8959", "label": "8959 (Additional Medicare Tax)", "category": "other", "pricingType": "flat", "price": 5 },
@@ -67,7 +81,19 @@
   "unpricedFields": [
     { "id": "dependents", "label": "Number of Dependents", "note": "Collected for context only; no price impact yet." }
   ],
-  "derivedRules": [],
+  "derivedRules": [
+    {
+      "id": "dueDiligenceRequired",
+      "when": {
+        "any": [
+          { "formId": "form8863", "minCount": 1 },
+          { "formId": "form2441", "minCount": 1 },
+          { "filingStatus": ["hoh"] }
+        ]
+      },
+      "addFormId": "form8867"
+    }
+  ],
   "estimateRange": {
     "lowMultiplier": 1.0,
     "highMultiplier": 1.35,

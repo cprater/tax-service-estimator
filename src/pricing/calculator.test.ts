@@ -49,7 +49,11 @@ describe('calculateEstimate', () => {
 
   it('prices tiered forms with first-unit and additional-unit pricing', () => {
     const result = calculateEstimate(
-      answers({ filingStatus: 'single', formCounts: { schERoyalties: 3 } }),
+      answers({
+        filingStatus: 'single',
+        categoryGates: { hasBusinessIncome: true },
+        formCounts: { schERoyalties: 3 },
+      }),
     );
     const line = result.lineItems.find((i) => i.id === 'schERoyalties');
     expect(line?.amount).toBe(20); // $10 first + $5 x 2 additional
@@ -78,10 +82,118 @@ describe('calculateEstimate', () => {
     const result = calculateEstimate(
       answers({
         filingStatus: 'single',
+        categoryGates: { hasBusinessIncome: true },
         formCounts: { '1099div': 4, '1099r': 2, ssa: 1, schD: 1, schERentals: 1 },
       }),
     );
     // base 135 + 20 + 10 + 5 + 15 + 25 = 210 (within the same order of magnitude as $255)
     expect(result.subtotal).toBe(210);
+  });
+
+  describe('category-level gating', () => {
+    it('hides and never prices Business/Rental/Farm forms until the gate is answered "yes"', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'single', formCounts: { schC: 1, form8829: 1 } }),
+      );
+      expect(result.lineItems.find((i) => i.id === 'schC')).toBeUndefined();
+      expect(result.lineItems.find((i) => i.id === 'form8829')).toBeUndefined();
+      expect(result.subtotal).toBe(135); // base fee only
+    });
+
+    it('prices Business/Rental/Farm forms once the gate is answered "yes"', () => {
+      const result = calculateEstimate(
+        answers({
+          filingStatus: 'single',
+          categoryGates: { hasBusinessIncome: true },
+          formCounts: { schC: 1 },
+        }),
+      );
+      expect(result.lineItems.find((i) => i.id === 'schC')?.amount).toBe(50);
+    });
+  });
+
+  describe('field-level visibleWhen conditions', () => {
+    it('hides 8829 Home Office until Schedule C or Schedule F is selected', () => {
+      const withoutSchC = calculateEstimate(
+        answers({
+          filingStatus: 'single',
+          categoryGates: { hasBusinessIncome: true },
+          formCounts: { form8829: 1 },
+        }),
+      );
+      expect(withoutSchC.lineItems.find((i) => i.id === 'form8829')).toBeUndefined();
+
+      const withSchC = calculateEstimate(
+        answers({
+          filingStatus: 'single',
+          categoryGates: { hasBusinessIncome: true },
+          formCounts: { schC: 1, form8829: 1 },
+        }),
+      );
+      expect(withSchC.lineItems.find((i) => i.id === 'form8829')?.amount).toBe(20);
+    });
+
+    it('hides Depreciating Assets until a business/rental/farm schedule is selected', () => {
+      const hidden = calculateEstimate(
+        answers({
+          filingStatus: 'single',
+          categoryGates: { hasBusinessIncome: true },
+          formCounts: { depreciatingAssets: 2 },
+        }),
+      );
+      expect(hidden.lineItems.find((i) => i.id === 'depreciatingAssets')).toBeUndefined();
+
+      const shown = calculateEstimate(
+        answers({
+          filingStatus: 'single',
+          categoryGates: { hasBusinessIncome: true },
+          formCounts: { schF: 1, depreciatingAssets: 2 },
+        }),
+      );
+      expect(shown.lineItems.find((i) => i.id === 'depreciatingAssets')?.amount).toBe(20); // $15 + $5
+    });
+
+    it('hides the Dependent Care Credit until at least one dependent is entered', () => {
+      const noDependents = calculateEstimate(
+        answers({ filingStatus: 'single', formCounts: { form2441: 1 } }),
+      );
+      expect(noDependents.lineItems.find((i) => i.id === 'form2441')).toBeUndefined();
+
+      const withDependents = calculateEstimate(
+        answers({ filingStatus: 'single', dependents: 1, formCounts: { form2441: 1 } }),
+      );
+      expect(withDependents.lineItems.find((i) => i.id === 'form2441')?.amount).toBe(15);
+    });
+  });
+
+  describe('derived rule: Form 8867 Due Diligence auto-add', () => {
+    it('auto-adds Due Diligence when the Education Credit is claimed', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'single', formCounts: { form8863: 1 } }),
+      );
+      const line = result.lineItems.find((i) => i.id === 'form8867');
+      expect(line?.amount).toBe(25);
+      expect(line?.autoAdded).toBe(true);
+    });
+
+    it('auto-adds Due Diligence for Head of Household filers', () => {
+      const result = calculateEstimate(answers({ filingStatus: 'hoh' }));
+      expect(result.lineItems.find((i) => i.id === 'form8867')?.autoAdded).toBe(true);
+    });
+
+    it('does not double-charge when the client already manually selected Due Diligence', () => {
+      const result = calculateEstimate(
+        answers({ filingStatus: 'single', formCounts: { form8863: 1, form8867: 1 } }),
+      );
+      const dueDiligenceLines = result.lineItems.filter((i) => i.id === 'form8867');
+      expect(dueDiligenceLines).toHaveLength(1);
+      expect(dueDiligenceLines[0].amount).toBe(25);
+      expect(dueDiligenceLines[0].autoAdded).toBeUndefined();
+    });
+
+    it('does not add Due Diligence when no trigger condition is met', () => {
+      const result = calculateEstimate(answers({ filingStatus: 'single' }));
+      expect(result.lineItems.find((i) => i.id === 'form8867')).toBeUndefined();
+    });
   });
 });

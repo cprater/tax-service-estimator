@@ -59,14 +59,52 @@ formula against real-world charges).
     store is rehydrated from `localStorage` on load (guarded by a version
     key so future rule/schema changes can safely discard stale saved state).
   - Add a "Start Over" control to explicitly clear saved progress.
+- **Email My Estimate (final step)**: A new capability to email the
+  estimate to the client at the end of the quiz. This requires a small
+  departure from the "client-only, no backend" architecture, since sending
+  real email securely needs either a backend/serverless function or a
+  client-safe email widget. Decisions:
+  - **Sending approach**: A small **serverless function** (e.g.
+    `/api/send-estimate`) that receives the estimate + client email from the
+    browser and sends the email server-side, keeping API keys out of the
+    client bundle. (Considered but rejected: EmailJS — fully client-only but
+    exposes a public key and has lower email volume/deliverability;
+    full Express backend — unnecessary overhead just for email.)
+  - **Email delivery service**: **Resend** (recommended) — simple API,
+    generous free tier, good deliverability. Requires a Resend account +
+    API key stored as a server-side environment variable (never in client
+    code).
+  - **Hosting**: **Vercel** (recommended) — hosts the static React app and
+    the serverless function together with a single deploy; easy to swap
+    later if a different host is preferred.
+  - **Lead capture**: The CPA's own email is **BCC'd on every estimate
+    sent**, so every request automatically becomes a lead notification —
+    no extra work required on the CPA's part.
+  - **New UI**: A final "Email My Estimate" form (client email required,
+    name optional, brief consent line) on/after the Results screen, with
+    inline success/error feedback and a fallback (call/email directly) if
+    sending fails.
+  - **State**: Client email/name and a `sendStatus` (idle/sending/sent/error)
+    tracked in Redux (either extending `quizSlice` or a small new slice).
+  - **Email content**: Reuses the same breakdown already shown on-screen
+    (range, itemized line items, disclaimer, CTA/contact info).
+  - **Status**: Planned, not yet implemented.
 
 ## Open Questions (for the CPA client, non-blocking — implement literally for now)
 1. Should Form 4797 be automatically added/priced when Sch D (asset sales) is
-   selected, per the spreadsheet comment tying them together?
-2. Should Form 8867 (Due Diligence) be automatically added when Sch A or
-   Sch C is selected, per the spreadsheet comment, or should it remain a
-   separate manual toggle (current behavior)?
-3. Should "Number of Dependents" ever factor into price, and if so, how?
+   selected, per the spreadsheet comment tying them together? (Still open —
+   not yet implemented as a derived rule.)
+2. ~~Should Form 8867 (Due Diligence) be automatically added when Sch A or
+   Sch C is selected...~~ **Resolved (implemented)**: Form 8867 is now
+   auto-added via a derived rule when the Education Credit (8863) or
+   Dependent Care Credit (2441) is claimed, or filing status is Head of
+   Household — based on real IRS due-diligence requirements and confirmed by
+   patterns in `Sheet1`. Clients can still manually select 8867 themselves;
+   the auto-add only fires if they haven't.
+3. Should "Number of Dependents" ever factor into price directly (still no,
+   as of this writing)? Note: dependents now indirectly *unlocks* the
+   Dependent Care Credit question (2441), but the dependents count itself
+   still has no direct price impact.
 
 ## Pricing Rules Extracted from `Price Calc.xlsx` ("Web" sheet)
 
@@ -152,10 +190,97 @@ code rewrite.
 - `unpricedFields`: fields collected in the quiz that currently have no price
   impact (e.g. dependents) — adding a price later means moving/adding an
   entry to `forms`/a new priced-field list, not touching the calculator code.
-- `derivedRules`: reserved for future conditional logic (e.g. 4797 tied to
-  Sch D, 8867 tied to Sch A/C) — empty for now since those notes are
-  unresolved; the calculator engine will check this array generically so
-  adding a rule later doesn't require new code paths.
+- `derivedRules`: conditional logic (e.g. Form 8867 auto-added alongside
+  certain credits) — see "Conditional Questions & Category Gating" below
+  for the implemented condition language.
+
+## Conditional Questions & Category Gating (Implemented)
+To support questions that only appear once "unlocked" by other answers, and
+whole categories that can be skipped entirely, the rules schema was extended
+with a small, reusable condition language:
+
+```json
+{
+  "categories": [
+    {
+      "id": "businessRental",
+      "label": "Business, Rental & Farm",
+      "gateQuestion": {
+        "id": "hasBusinessIncome",
+        "label": "Do you have self-employment, rental, or farm income?"
+      }
+    }
+  ],
+  "forms": [
+    {
+      "id": "form8829",
+      "label": "8829 (Home Office)",
+      "category": "businessRental",
+      "pricingType": "flat",
+      "price": 20,
+      "visibleWhen": { "any": [
+        { "formId": "schC", "minCount": 1 },
+        { "formId": "schF", "minCount": 1 }
+      ] }
+    },
+    {
+      "id": "form2441",
+      "label": "2441 (Child/Dependent Care Credit)",
+      "category": "deductionsCredits",
+      "pricingType": "flat",
+      "price": 15,
+      "visibleWhen": { "dependents": { "min": 1 } }
+    }
+  ],
+  "derivedRules": [
+    {
+      "id": "dueDiligenceRequired",
+      "when": { "any": [
+        { "formId": "form8863", "minCount": 1 },
+        { "formId": "form2441", "minCount": 1 },
+        { "filingStatus": ["hoh"] }
+      ] },
+      "addFormId": "form8867"
+    }
+  ]
+}
+```
+
+**Condition types supported** (leaf conditions, combinable via `any`/`all`):
+- `{ "formId": "...", "minCount": n }` — another form's quantity is at least `n`
+- `{ "filingStatus": ["hoh", ...] }` — filing status is one of the listed values
+- `{ "dependents": { "min": n } }` — dependents count is at least `n`
+
+**How it's used, in two places, sharing one evaluator (`isConditionMet` in
+`calculator.ts`):**
+- **UI visibility**: `CategoryStep` only renders a category's gate switch
+  (if any) and, once unlocked, only the form fields whose `visibleWhen`
+  condition (if any) currently evaluates true.
+- **Pricing**: `calculateEstimate` skips pricing any form that isn't
+  currently visible (category not unlocked, or its own `visibleWhen` not
+  met) — even if a stale count exists from a prior answer. This keeps
+  pricing and visibility permanently in sync without extra cleanup logic.
+- **Auto-add (`derivedRules`)**: after normal pricing, each derived rule is
+  checked; if its condition is met **and** the client hasn't already
+  manually selected that form, its price is added once, labeled
+  `"(auto-added)"` in the breakdown, to avoid double-charging.
+
+**Implemented examples** (see rules.json):
+1. **8829 Home Office** — hidden until Schedule C or Schedule F is selected
+   (matches real invoices in `Sheet1` where Home Office only ever appears
+   alongside a business schedule).
+2. **Depreciating Assets** — hidden until Schedule C, Schedule E Rentals, or
+   Schedule F is selected (same rationale, confirmed by paired columns in
+   `Sheet1`).
+3. **2441 Dependent/Child Care Credit** — hidden until at least one
+   dependent is entered (a hard IRS eligibility requirement).
+4. **Form 8867 Due Diligence — auto-add** — automatically included (not
+   just shown) when the Education Credit or Dependent Care Credit is
+   claimed, or filing status is Head of Household — this resolves the
+   previously-open question about the 8867/credit spreadsheet comment.
+5. **Category gate: "Business, Rental & Farm"** — the entire category is
+   hidden behind a single "Do you have self-employment, rental, or farm
+   income?" toggle, so W-2-only clients skip 7 irrelevant fields entirely.
 
 ## Estimate Display
 Results screen shows a **range**, not a single number: calculated total as
@@ -202,15 +327,30 @@ an estimate only and final pricing is set by the CPA.
       against a real Sheet1 example (Adams, Carla)
 - [x] App smoke tests (2 tests) covering full quiz navigation to results
 - [x] Typecheck (`tsc -b`) and production build (`vite build`) both pass
+- [x] Plan "Email My Estimate" final step (see Decisions above) — approach:
+      serverless function + Resend + Vercel, CPA BCC'd for lead capture
+- [ ] Implement "Email My Estimate" (serverless function, email templates,
+      UI form + Redux state, tests)
+- [x] Design & implement conditional questions (`visibleWhen`) and
+      category-level gating (`gateQuestion`) — see "Conditional Questions &
+      Category Gating" section above. Resolved the Form 8867 open question
+      as an auto-add `derivedRule`. Rules schema bumped to `version: 2`
+      (discards incompatible saved localStorage progress automatically).
+- [x] Added 9 new unit tests covering gating, visibility, and the Form 8867
+      auto-add/no-double-charge behavior (20 tests total, all passing)
 
 ## Implementation Notes
 - Project lives in `client/` (Vite + React + TypeScript + MUI + Redux
-  Toolkit + Vitest), no backend.
+  Toolkit + Vitest), no backend (until the email feature adds one small
+  serverless function).
 - Key files:
   - `src/pricing/rules.json` — editable pricing rules (source of truth)
   - `src/pricing/types.ts` — shared TypeScript types
-  - `src/pricing/calculator.ts` — pure `calculateEstimate()` function
-  - `src/pricing/calculator.test.ts` — unit tests for pricing logic
+  - `src/pricing/calculator.ts` — pure `calculateEstimate()` function, plus
+    `isConditionMet()`, `isCategoryUnlocked()`, and `isFormVisible()` — the
+    shared visibility/condition helpers used by both pricing and the UI
+  - `src/pricing/calculator.test.ts` — unit tests for pricing logic,
+    including gating/visibility/derived-rule auto-add cases
   - `src/store/quizSlice.ts` — RTK slice (answers + step)
   - `src/store/selectors.ts` — memoized `selectEstimate` selector
   - `src/store/persistence.ts` + `src/store/store.ts` — localStorage

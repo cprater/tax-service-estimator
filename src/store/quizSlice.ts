@@ -33,6 +33,9 @@ const quizSlice = createSlice({
     setFormCount(state, action: PayloadAction<{ formId: string; count: number }>) {
       state.answers.formCounts[action.payload.formId] = Math.max(0, action.payload.count);
     },
+    setCategoryGate(state, action: PayloadAction<{ gateId: string; value: boolean }>) {
+      state.answers.categoryGates[action.payload.gateId] = action.payload.value;
+    },
     setStateReturn(state, action: PayloadAction<boolean>) {
       state.answers.stateReturn = action.payload;
     },
@@ -64,6 +67,7 @@ export const {
   setDependents,
   setW2Count,
   setFormCount,
+  setCategoryGate,
   setStateReturn,
   setRushFee,
   goToStep,

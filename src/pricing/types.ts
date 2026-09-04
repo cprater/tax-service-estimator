@@ -2,12 +2,47 @@ export type FilingStatus = 'single' | 'hoh' | 'mfs' | 'mfj' | 'widow';
 
 export type PricingType = 'flat' | 'tiered';
 
+/**
+ * Small declarative condition language used for both `visibleWhen` (should a
+ * question be shown at all) and `derivedRules` (should a form be
+ * auto-added). Kept intentionally minimal — leaf conditions reference an
+ * existing form's count, the filing status, or the dependents count; `any`/
+ * `all` combine leaf conditions. New condition types should be added here
+ * and in `isConditionMet` only — no other code needs to change.
+ */
+export interface FormCountCondition {
+  formId: string;
+  minCount?: number;
+}
+
+export interface FilingStatusCondition {
+  filingStatus: FilingStatus[];
+}
+
+export interface DependentsCondition {
+  dependents: { min: number };
+}
+
+export type LeafCondition = FormCountCondition | FilingStatusCondition | DependentsCondition;
+
+export interface AnyCondition {
+  any: Condition[];
+}
+
+export interface AllCondition {
+  all: Condition[];
+}
+
+export type Condition = LeafCondition | AnyCondition | AllCondition;
+
 export interface FlatFormRule {
   id: string;
   label: string;
   category: string;
   pricingType: 'flat';
   price: number;
+  /** If present, this question is hidden until the condition is met. */
+  visibleWhen?: Condition;
 }
 
 export interface TieredFormRule {
@@ -17,13 +52,26 @@ export interface TieredFormRule {
   pricingType: 'tiered';
   firstPrice: number;
   additionalPrice: number;
+  /** If present, this question is hidden until the condition is met. */
+  visibleWhen?: Condition;
 }
 
 export type FormRule = FlatFormRule | TieredFormRule;
 
+export interface GateQuestion {
+  id: string;
+  label: string;
+}
+
 export interface Category {
   id: string;
   label: string;
+  /**
+   * If present, the entire category is hidden behind a single yes/no
+   * question (e.g. "Do you have self-employment, rental, or farm income?").
+   * All forms in this category stay hidden until the client answers "yes".
+   */
+  gateQuestion?: GateQuestion;
 }
 
 export interface FlatAddon {
@@ -38,13 +86,14 @@ export interface UnpricedField {
 }
 
 /**
- * Reserved for future conditional/derived pricing logic (e.g. auto-adding
- * one form's price when another form is selected). Empty for now — see
- * PLAN.md open questions re: Form 4797 / Form 8867.
+ * Reserved for conditional/derived pricing logic — auto-adding one form's
+ * price when other answers meet a condition (e.g. Form 8867 Due Diligence
+ * auto-added when the Education Credit or Dependent Care Credit is claimed,
+ * or the filing status is Head of Household). See PLAN.md.
  */
 export interface DerivedRule {
   id: string;
-  when: { formId: string; minCount?: number };
+  when: Condition;
   addFormId: string;
 }
 
@@ -78,6 +127,8 @@ export interface QuizAnswers {
   dependents: number;
   w2Count: number;
   formCounts: Record<string, number>;
+  /** Answers to each category's gate question, keyed by GateQuestion.id. */
+  categoryGates: Record<string, boolean>;
   stateReturn: boolean;
   rushFee: boolean;
 }
@@ -87,6 +138,8 @@ export interface LineItem {
   label: string;
   quantity: number;
   amount: number;
+  /** True when this line item was added automatically via a derived rule. */
+  autoAdded?: boolean;
 }
 
 export interface EstimateBreakdown {

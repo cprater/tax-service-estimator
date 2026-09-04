@@ -60,7 +60,46 @@ roughly **$185–$250**.
 
 ---
 
-## 3. Where the prices "live" and how to change them
+## 3. Questions that only appear when they're relevant
+
+To keep the quiz short and not overwhelm clients with irrelevant questions,
+some questions are now **hidden until they apply**:
+
+- **"Do you have self-employment, rental, or farm income?"** — Clients who
+  answer "no" skip the entire Business/Rental/Farm section (7 questions)
+  entirely. Most W-2-only clients never see these fields at all.
+- **8829 Home Office** only appears once a client indicates they have a
+  Schedule C (self-employed business) or Schedule F (farm) — it never
+  makes sense as a standalone question, and this matches how these have
+  always appeared together on your actual invoices.
+- **Depreciating Assets** only appears once a client has a business,
+  rental, or farm schedule — same reasoning as above.
+- **2441 Child/Dependent Care Credit** only appears if the client has told
+  us they have at least one dependent — you can't claim this credit
+  without one.
+
+This means the quiz automatically adapts to each client — a simple W-2
+filer sees a short, quick quiz, while someone with a business sees the
+extra relevant questions.
+
+---
+
+## 4. Charges that get added automatically
+
+One item is now added to the estimate **automatically**, without the client
+needing to select it themselves:
+
+- **Form 8867 (Due Diligence, $25)** is automatically included whenever a
+  client claims the Education Credit, the Dependent/Child Care Credit, or
+  files as Head of Household. This mirrors an actual IRS requirement (you're
+  required to file this form with the IRS when claiming these credits) and
+  matches patterns we saw in your historical invoices. If a client happens
+  to select it themselves too, they're only charged for it once — no
+  double-billing.
+
+---
+
+## 5. Where the prices "live" and how to change them
 
 All of the prices above are stored in a single, plain settings file (think
 of it like a price list spreadsheet, but read by the app instead of a
@@ -71,6 +110,11 @@ person). This was an intentional choice so that:
   doesn't risk breaking anything else in the tool.
 - We (or you, with a little guidance) can update a number in this file,
   and the entire app instantly reflects the new price everywhere it's used.
+- The same is true for the "hidden until relevant" questions and the
+  automatic Form 8867 charge above — each is just a small rule in that
+  settings file, so adding more of these in the future (e.g. "only show
+  the Foreign Tax Credit question if a brokerage 1099 was entered") is a
+  quick settings change, not a new development project.
 
 **What this means for you:** if you want to raise the Schedule C price from
 $50 to $60, that's a one-line change in that settings file — not a
@@ -81,34 +125,36 @@ Documents, Deductions & Credits, Business/Rental/Farm, Other).
 
 ---
 
-## 4. What's intentionally simple for now (and open questions for you)
+## 6. What's intentionally simple for now (and open questions for you)
 
 To keep the first version clear and easy to reason about, a few things
 were deliberately kept simple, flagged here for your input:
 
-1. **Number of Dependents** is asked and shown to the client, but currently
-   has **no effect on price**. If you'd like dependents to affect pricing,
-   let us know the rule (e.g. "+$X per dependent after the 2nd") and we can
-   add it just as easily as any other line item.
-2. **Form 4797** and **Form 8867 (Due Diligence)** had some handwritten
-   notes in your original spreadsheet suggesting they might be tied to
-   other forms (e.g., 8867 tied to Schedule A/C). For now, the tool treats
-   every form as independent — nothing is automatically added on the
-   client's behalf. Let us know if certain forms should automatically
-   trigger others, and what the rule should be.
+1. **Number of Dependents** is asked and shown to the client, and now
+   controls whether the Dependent Care Credit question appears — but the
+   number itself still has **no direct effect on price**. If you'd like
+   dependents to affect pricing directly, let us know the rule (e.g. "+$X
+   per dependent after the 2nd") and we can add it just as easily as any
+   other line item.
+2. **Form 4797** had a handwritten note in your original spreadsheet
+   suggesting it might be tied to Schedule D (asset sales). This one is
+   still unresolved — for now, the tool doesn't add it automatically. Let
+   us know if it should be, and under what condition.
 3. The **30–40% range buffer** is currently a flat percentage applied to
    every estimate. If you'd prefer a different range (or no range at all,
    just a single number), that's a quick adjustment.
 
 ---
 
-## 5. How to request a change
+## 7. How to request a change
 
 Just tell us in plain language what should change — for example:
 - "Raise the flat fee for a Rush Fee to $75."
 - "Add a new $30 charge for [some new form]."
 - "Make the estimate range narrower/wider."
 - "Add pricing for dependents: $X for each one over 2."
+- "Only show [question] if [some other answer] is selected."
+- "Automatically add [form] whenever [some other form/credit] is selected."
 
 We'll translate that into the settings file, and the fee estimator will use
 the new numbers immediately.

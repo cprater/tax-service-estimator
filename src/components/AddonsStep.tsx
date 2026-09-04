@@ -1,17 +1,29 @@
-import { Card, CardContent, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Card, CardContent, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { selectAnswers } from '../store/selectors';
 import { setStateReturn, setRushFee } from '../store/quizSlice';
-import { rules } from '../pricing/calculator';
+import { rules, isConditionMet } from '../pricing/calculator';
 import { CategoryStep } from './CategoryStep';
 
 export function AddonsStep() {
   const dispatch = useAppDispatch();
   const answers = useAppSelector(selectAnswers);
 
+  const dueDiligenceRule = rules.derivedRules.find((r) => r.addFormId === 'form8867');
+  const dueDiligenceAutoAdded =
+    dueDiligenceRule &&
+    (answers.formCounts.form8867 ?? 0) === 0 &&
+    isConditionMet(dueDiligenceRule.when, answers);
+
   return (
     <>
       <CategoryStep categoryId="other" />
+      {dueDiligenceAutoAdded && (
+        <Alert severity="info" sx={{ mt: 2 }}>
+          Form 8867 (Due Diligence) will be automatically included based on your other selections
+          (Education Credit, Dependent Care Credit, or Head of Household filing status).
+        </Alert>
+      )}
       <Card sx={{ mt: 2 }}>
         <CardContent>
           <Typography variant="h5" gutterBottom>
