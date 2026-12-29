@@ -1,6 +1,5 @@
 import { useMemo, useState, type JSX } from 'react';
-import { Box, Button, Container, Snackbar, Stack, ThemeProvider, Typography, CssBaseline } from '@mui/material';
-import { theme } from './theme/theme';
+import { Box, Button, Container, Snackbar, Stack, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from './store/hooks';
 import { selectResumedFromSavedProgress, selectStep } from './store/selectors';
 import { nextStep, prevStep, dismissResumeNotice } from './store/quizSlice';
@@ -35,9 +34,8 @@ function App() {
   const [showResumeSnackbar, setShowResumeSnackbar] = useState(resumedFromSavedProgress);
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 6 }}>
+    <>
+      <Box sx={{ bgcolor: 'background.default', py: 6 }}>
         <Container maxWidth="sm">
           <Typography variant="h4" align="center" gutterBottom color="primary">
             Tax Prep Fee Estimator
@@ -72,7 +70,7 @@ function App() {
         }}
         message="Welcome back! We restored your saved progress."
       />
-    </ThemeProvider>
+    </>
   );
 }
 
