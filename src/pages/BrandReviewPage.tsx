@@ -1,5 +1,6 @@
 import { Box, Card, CardContent, CardMedia, Container, Divider, Grid, Typography } from '@mui/material';
 import { Header } from '../components/layout/Header';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 interface BrandOption {
   id: string;
@@ -44,6 +45,7 @@ const options: BrandOption[] = [
 ];
 
 export function BrandReviewPage() {
+  usePageTitle('Brand Review');
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', py: 6 }}>
       <Container maxWidth="md">

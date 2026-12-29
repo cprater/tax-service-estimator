@@ -1,6 +1,7 @@
 import { useMemo, useState, type JSX } from 'react';
 import { Box, Button, Container, Snackbar, Stack, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from './store/hooks';
+import { usePageTitle } from './hooks/usePageTitle';
 import { selectResumedFromSavedProgress, selectStep } from './store/selectors';
 import { nextStep, prevStep, dismissResumeNotice } from './store/quizSlice';
 import { rules } from './pricing/calculator';
@@ -26,6 +27,7 @@ function buildSteps() {
 }
 
 function App() {
+  usePageTitle('Fee Estimator');
   const dispatch = useAppDispatch();
   const step = useAppSelector(selectStep);
   const resumedFromSavedProgress = useAppSelector(selectResumedFromSavedProgress);

@@ -1,6 +1,8 @@
 import { Box, Container, Typography } from '@mui/material';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export function WhatsNewPage() {
+  usePageTitle("What's New This Year");
   return (
     <Box sx={{ py: 6 }}>
       <Container maxWidth="sm">

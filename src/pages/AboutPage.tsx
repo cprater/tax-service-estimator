@@ -1,7 +1,9 @@
 import { Box, Container, Typography } from '@mui/material';
 import { BRAND } from '../theme/brand';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 export function AboutPage() {
+  usePageTitle('About Us');
   return (
     <Box sx={{ py: 6 }}>
       <Container maxWidth="sm">
