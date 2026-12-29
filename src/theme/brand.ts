@@ -22,7 +22,7 @@ export const BRAND_FONT = '"Georgia", "Times New Roman", serif';
 export const BRAND_CREAM = '#F5F1E8';
 
 /**
- * Logo asset used across the header/footer. Still pending client sign-off
- * (see /brand-review) — swap this path once a final concept is approved.
+ * Logo asset used across the header/footer. Client-approved: Option 3 —
+ * rounded shield with a four-point compass rose (concept E).
  */
-export const LOGO_SRC = '/brand-concepts/concept-b-compass-mark.svg';
+export const LOGO_SRC = '/brand-concepts/concept-e-rounded-shield-rose.svg';
