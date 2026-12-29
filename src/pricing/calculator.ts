@@ -20,16 +20,18 @@ export function createInitialAnswers(): QuizAnswers {
     categoryGates: {},
     stateReturn: false,
     rushFee: false,
+    creditCardFee: false,
   };
 }
 
 function priceForFormRule(rule: FormRule, count: number): number {
   if (count <= 0) return 0;
+  const cappedCount = rule.maxCount != null ? Math.min(count, rule.maxCount) : count;
   if (rule.pricingType === 'flat') {
-    return rule.price * count;
+    return rule.price * cappedCount;
   }
   // tiered: first unit priced separately, remainder at additionalPrice each
-  return rule.firstPrice + rule.additionalPrice * (count - 1);
+  return rule.firstPrice + rule.additionalPrice * (cappedCount - 1);
 }
 
 /** Stable key identifying a shared-free-allotment member across the app. */
@@ -205,10 +207,14 @@ export function calculateEstimate(answers: QuizAnswers): EstimateBreakdown {
   // Derived rules: auto-add a form's price when a condition is met (e.g.
   // Form 8867 Due Diligence required alongside certain credits), but only
   // if the client hasn't already manually selected that form themselves —
-  // avoids double-charging.
+  // avoids double-charging. Also tracks which forms have already been
+  // auto-added so far in this loop, so if multiple derivedRules entries
+  // ever target the same addFormId (e.g. several independent due-diligence
+  // triggers), the client is still only charged once for it.
+  const autoAddedFormIds = new Set<string>();
   for (const derived of rules.derivedRules) {
     const alreadyManuallySelected = (answers.formCounts[derived.addFormId] ?? 0) > 0;
-    if (alreadyManuallySelected) continue;
+    if (alreadyManuallySelected || autoAddedFormIds.has(derived.addFormId)) continue;
     if (!isConditionMet(derived.when, answers)) continue;
     const addRule = rules.forms.find((f) => f.id === derived.addFormId);
     if (addRule) {
@@ -220,7 +226,23 @@ export function calculateEstimate(answers: QuizAnswers): EstimateBreakdown {
         amount,
         autoAdded: true,
       });
+      autoAddedFormIds.add(derived.addFormId);
     }
+  }
+
+  // Credit card processing fee: a flat percentage of everything else the
+  // client owes (base fee + all other line items/add-ons), added last so it
+  // isn't charged on top of itself.
+  if (answers.creditCardFee) {
+    const preFeeSubtotal = baseFeeAmount + lineItems.reduce((sum, item) => sum + item.amount, 0);
+    const { label, percent } = rules.percentAddons.creditCardFee;
+    const amount = Math.round(preFeeSubtotal * (percent / 100) * 100) / 100;
+    lineItems.push({
+      id: 'creditCardFee',
+      label: `${label} (${percent}%)`,
+      quantity: 1,
+      amount,
+    });
   }
 
   const subtotal = baseFeeAmount + lineItems.reduce((sum, item) => sum + item.amount, 0);

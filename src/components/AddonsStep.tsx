@@ -1,7 +1,7 @@
 import { Alert, Card, CardContent, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { selectAnswers } from '../store/selectors';
-import { setStateReturn, setRushFee } from '../store/quizSlice';
+import { setStateReturn, setRushFee, setCreditCardFee } from '../store/quizSlice';
 import { rules, isConditionMet } from '../pricing/calculator';
 import { CategoryStep } from './CategoryStep';
 
@@ -44,6 +44,15 @@ export function AddonsStep() {
                 <Switch checked={answers.rushFee} onChange={(e) => dispatch(setRushFee(e.target.checked))} />
               }
               label={`${rules.flatAddons.rushFee.label} (+$${rules.flatAddons.rushFee.price})`}
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={answers.creditCardFee}
+                  onChange={(e) => dispatch(setCreditCardFee(e.target.checked))}
+                />
+              }
+              label={`Paying by Credit Card (+${rules.percentAddons.creditCardFee.percent}% processing fee)`}
             />
           </Stack>
         </CardContent>

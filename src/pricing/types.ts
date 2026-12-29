@@ -43,6 +43,8 @@ export interface FlatFormRule {
   price: number;
   /** If present, this question is hidden until the condition is met. */
   visibleWhen?: Condition;
+  /** If present, caps the quantity the client can enter for this item (e.g. "max 4 per account"). */
+  maxCount?: number;
 }
 
 export interface TieredFormRule {
@@ -54,6 +56,8 @@ export interface TieredFormRule {
   additionalPrice: number;
   /** If present, this question is hidden until the condition is met. */
   visibleWhen?: Condition;
+  /** If present, caps the quantity the client can enter for this item (e.g. "max 4 per account"). */
+  maxCount?: number;
 }
 
 export type FormRule = FlatFormRule | TieredFormRule;
@@ -100,6 +104,13 @@ export interface FlatAddon {
   price: number;
 }
 
+/** A fee calculated as a percentage of the subtotal (e.g. credit card processing). */
+export interface PercentAddon {
+  label: string;
+  /** Whole-number percent, e.g. 3 for 3%. */
+  percent: number;
+}
+
 export interface UnpricedField {
   id: string;
   label: string;
@@ -132,6 +143,9 @@ export interface PricingRules {
     stateReturn: FlatAddon;
     rushFee: FlatAddon;
   };
+  percentAddons: {
+    creditCardFee: PercentAddon;
+  };
   unpricedFields: UnpricedField[];
   derivedRules: DerivedRule[];
   /** Pools of free units shared across several item types. See `SharedFreeAllotment`. */
@@ -153,6 +167,7 @@ export interface QuizAnswers {
   categoryGates: Record<string, boolean>;
   stateReturn: boolean;
   rushFee: boolean;
+  creditCardFee: boolean;
 }
 
 export interface LineItem {

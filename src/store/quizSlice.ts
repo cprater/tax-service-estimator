@@ -42,6 +42,9 @@ const quizSlice = createSlice({
     setRushFee(state, action: PayloadAction<boolean>) {
       state.answers.rushFee = action.payload;
     },
+    setCreditCardFee(state, action: PayloadAction<boolean>) {
+      state.answers.creditCardFee = action.payload;
+    },
     goToStep(state, action: PayloadAction<number>) {
       state.step = action.payload;
     },
@@ -70,6 +73,7 @@ export const {
   setCategoryGate,
   setStateReturn,
   setRushFee,
+  setCreditCardFee,
   goToStep,
   nextStep,
   prevStep,

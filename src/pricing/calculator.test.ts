@@ -88,6 +88,49 @@ describe('calculateEstimate', () => {
     expect(line?.amount).toBe(15); // 3 x $5
   });
 
+  it('caps a maxCount-limited form at its max even if a higher count is stored', () => {
+    const result = calculateEstimate(
+      answers({
+        filingStatus: 'single',
+        formCounts: { brokerage1099: 1, stockSaleSubtotals: 7 },
+      }),
+    );
+    const line = result.lineItems.find((i) => i.id === 'stockSaleSubtotals');
+    expect(line?.amount).toBe(40); // capped at maxCount 4 x $10, not 7 x $10
+  });
+
+  it('hides stock sale subtotals until a brokerage 1099 is entered', () => {
+    const result = calculateEstimate(
+      answers({ filingStatus: 'single', formCounts: { stockSaleSubtotals: 2 } }),
+    );
+    expect(result.lineItems.find((i) => i.id === 'stockSaleSubtotals')).toBeUndefined();
+  });
+
+  it('prices the newly added 3468, 6252, and 8880 forms', () => {
+    const result = calculateEstimate(
+      answers({
+        filingStatus: 'single',
+        formCounts: { form3468: 1, form6252: 1, form8880: 1 },
+      }),
+    );
+    expect(result.lineItems.find((i) => i.id === 'form3468')?.amount).toBe(30);
+    expect(result.lineItems.find((i) => i.id === 'form6252')?.amount).toBe(40);
+    expect(result.lineItems.find((i) => i.id === 'form8880')?.amount).toBe(5);
+  });
+
+  it('applies a flat 3% credit card processing fee on everything else owed, added last', () => {
+    const withoutFee = calculateEstimate(answers({ filingStatus: 'single', rushFee: true }));
+    const withFee = calculateEstimate(answers({ filingStatus: 'single', rushFee: true, creditCardFee: true }));
+    const feeLine = withFee.lineItems.find((i) => i.id === 'creditCardFee');
+    expect(feeLine?.amount).toBe(Math.round(withoutFee.subtotal * 0.03 * 100) / 100);
+    expect(withFee.subtotal).toBeCloseTo(withoutFee.subtotal + (feeLine?.amount ?? 0), 2);
+  });
+
+  it('does not add a credit card fee when the toggle is off', () => {
+    const result = calculateEstimate(answers({ filingStatus: 'single' }));
+    expect(result.lineItems.find((i) => i.id === 'creditCardFee')).toBeUndefined();
+  });
+
   it('prices tiered forms with first-unit and additional-unit pricing', () => {
     const result = calculateEstimate(
       answers({
@@ -150,7 +193,7 @@ describe('calculateEstimate', () => {
           formCounts: { schC: 1 },
         }),
       );
-      expect(result.lineItems.find((i) => i.id === 'schC')?.amount).toBe(50);
+      expect(result.lineItems.find((i) => i.id === 'schC')?.amount).toBe(60);
     });
   });
 
@@ -236,6 +279,16 @@ describe('calculateEstimate', () => {
     it('does not add Due Diligence when no trigger condition is met', () => {
       const result = calculateEstimate(answers({ filingStatus: 'single' }));
       expect(result.lineItems.find((i) => i.id === 'form8867')).toBeUndefined();
+    });
+
+    it('charges Due Diligence only once even when multiple trigger scenarios match at the same time', () => {
+      // HOH + Education Credit + Dependent Care Credit all independently qualify.
+      const result = calculateEstimate(
+        answers({ filingStatus: 'hoh', dependents: 1, formCounts: { form8863: 1, form2441: 1 } }),
+      );
+      const dueDiligenceLines = result.lineItems.filter((i) => i.id === 'form8867');
+      expect(dueDiligenceLines).toHaveLength(1);
+      expect(dueDiligenceLines[0].amount).toBe(25);
     });
   });
 });
