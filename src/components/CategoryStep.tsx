@@ -53,6 +53,7 @@ export function CategoryStep({ categoryId }: CategoryStepProps) {
                     onChange={(e) =>
                       dispatch(setFormCount({ formId: form.id, count: Number(e.target.value) }))
                     }
+                    onFocus={(e) => e.target.select()}
                     slotProps={{ htmlInput: { min: 0, ...(form.maxCount != null ? { max: form.maxCount } : {}) } }}
                   />
                 </Grid>

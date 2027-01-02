@@ -2,6 +2,7 @@ import rulesData from './rules.json';
 import type {
   Condition,
   EstimateBreakdown,
+  FilingStatus,
   FormRule,
   LineItem,
   PricingRules,
@@ -10,6 +11,34 @@ import type {
 } from './types';
 
 export const rules = rulesData as unknown as PricingRules;
+
+/**
+ * Filing statuses that require at least one dependent to be eligible
+ * (Head of Household and Qualifying Surviving Spouse both have an IRS
+ * dependent requirement). Mirrors the same "must have a dependent" gating
+ * already used for Form 2441's visibleWhen.
+ */
+export const FILING_STATUSES_REQUIRING_DEPENDENT: FilingStatus[] = ['hoh', 'widow'];
+
+export function filingStatusRequiresDependent(status: FilingStatus): boolean {
+  return FILING_STATUSES_REQUIRING_DEPENDENT.includes(status);
+}
+
+export function isFilingStatusAvailable(status: FilingStatus, dependents: number): boolean {
+  return !filingStatusRequiresDependent(status) || dependents >= 1;
+}
+
+/**
+ * Validates the filing-status step as a whole before the user can advance.
+ * Head of Household / Qualifying Surviving Spouse are always selectable in
+ * the dropdown, but require at least one dependent to proceed -- an
+ * unselected filing status (defaults to "single" for pricing) does not
+ * block advancing.
+ */
+export function isFilingStatusStepValid(answers: Pick<QuizAnswers, 'filingStatus' | 'dependents'>): boolean {
+  if (!answers.filingStatus) return true;
+  return isFilingStatusAvailable(answers.filingStatus, answers.dependents);
+}
 
 export function createInitialAnswers(): QuizAnswers {
   return {
@@ -155,7 +184,7 @@ export function calculateEstimate(answers: QuizAnswers): EstimateBreakdown {
   const lineItems: LineItem[] = [];
 
   // Shared free allotments (e.g. up to 2 free items across W-2s, 1099-Rs,
-  // and Social Security for MFJ/Widow(er)): the highest-value units across
+  // and Social Security for MFJ/Qualifying Surviving Spouse): the highest-value units across
   // all pool members are made free first, so the client gets the maximum
   // benefit from their free slots regardless of which document types they
   // actually have.

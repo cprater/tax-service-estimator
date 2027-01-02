@@ -2,9 +2,9 @@ import { useMemo, useState, type JSX } from 'react';
 import { Box, Button, Container, Snackbar, Stack, Typography } from '@mui/material';
 import { useAppDispatch, useAppSelector } from './store/hooks';
 import { usePageTitle } from './hooks/usePageTitle';
-import { selectResumedFromSavedProgress, selectStep } from './store/selectors';
+import { selectAnswers, selectResumedFromSavedProgress, selectStep } from './store/selectors';
 import { nextStep, prevStep, dismissResumeNotice } from './store/quizSlice';
-import { rules } from './pricing/calculator';
+import { rules, isFilingStatusStepValid } from './pricing/calculator';
 import { FilingStatusStep } from './components/FilingStatusStep';
 import { CategoryStep } from './components/CategoryStep';
 import { AddonsStep } from './components/AddonsStep';
@@ -30,10 +30,12 @@ function App() {
   usePageTitle('Fee Estimator');
   const dispatch = useAppDispatch();
   const step = useAppSelector(selectStep);
+  const answers = useAppSelector(selectAnswers);
   const resumedFromSavedProgress = useAppSelector(selectResumedFromSavedProgress);
   const steps = useMemo(buildSteps, []);
   const isResultsStep = step >= steps.length;
   const [showResumeSnackbar, setShowResumeSnackbar] = useState(resumedFromSavedProgress);
+  const canAdvance = step !== 0 || isFilingStatusStepValid(answers);
 
   return (
     <>
@@ -55,7 +57,7 @@ function App() {
               <Button disabled={step === 0} onClick={() => dispatch(prevStep())}>
                 Back
               </Button>
-              <Button variant="contained" onClick={() => dispatch(nextStep())}>
+              <Button variant="contained" disabled={!canAdvance} onClick={() => dispatch(nextStep())}>
                 {step === steps.length - 1 ? 'See My Estimate' : 'Next'}
               </Button>
             </Stack>

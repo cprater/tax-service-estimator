@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { calculateEstimate, createInitialAnswers, rules } from './calculator';
+import {
+  calculateEstimate,
+  createInitialAnswers,
+  filingStatusRequiresDependent,
+  isFilingStatusAvailable,
+  isFilingStatusStepValid,
+  rules,
+} from './calculator';
 import type { QuizAnswers } from './types';
 
 function answers(overrides: Partial<QuizAnswers>): QuizAnswers {
@@ -289,6 +296,52 @@ describe('calculateEstimate', () => {
       const dueDiligenceLines = result.lineItems.filter((i) => i.id === 'form8867');
       expect(dueDiligenceLines).toHaveLength(1);
       expect(dueDiligenceLines[0].amount).toBe(25);
+    });
+  });
+
+  describe('filing status dependent gating', () => {
+    it('blocks Head of Household and Qualifying Surviving Spouse with no dependents', () => {
+      expect(isFilingStatusAvailable('hoh', 0)).toBe(false);
+      expect(isFilingStatusAvailable('widow', 0)).toBe(false);
+    });
+
+    it('allows Head of Household and Qualifying Surviving Spouse once a dependent is present', () => {
+      expect(isFilingStatusAvailable('hoh', 1)).toBe(true);
+      expect(isFilingStatusAvailable('widow', 2)).toBe(true);
+    });
+
+    it('never gates filing statuses without a dependent requirement', () => {
+      expect(isFilingStatusAvailable('single', 0)).toBe(true);
+      expect(isFilingStatusAvailable('mfs', 0)).toBe(true);
+      expect(isFilingStatusAvailable('mfj', 0)).toBe(true);
+    });
+
+    it('reports which filing statuses require a dependent', () => {
+      expect(filingStatusRequiresDependent('hoh')).toBe(true);
+      expect(filingStatusRequiresDependent('widow')).toBe(true);
+      expect(filingStatusRequiresDependent('single')).toBe(false);
+      expect(filingStatusRequiresDependent('mfs')).toBe(false);
+      expect(filingStatusRequiresDependent('mfj')).toBe(false);
+    });
+
+    it('step is valid when no filing status has been chosen yet', () => {
+      expect(isFilingStatusStepValid(answers({ filingStatus: null, dependents: 0 }))).toBe(true);
+    });
+
+    it('step is invalid when HoH/QSS is selected with zero dependents', () => {
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'hoh', dependents: 0 }))).toBe(false);
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'widow', dependents: 0 }))).toBe(false);
+    });
+
+    it('step is valid once a dependent is entered for HoH/QSS', () => {
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'hoh', dependents: 1 }))).toBe(true);
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'widow', dependents: 3 }))).toBe(true);
+    });
+
+    it('step is always valid for filing statuses without a dependent requirement', () => {
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'single', dependents: 0 }))).toBe(true);
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'mfs', dependents: 0 }))).toBe(true);
+      expect(isFilingStatusStepValid(answers({ filingStatus: 'mfj', dependents: 0 }))).toBe(true);
     });
   });
 });

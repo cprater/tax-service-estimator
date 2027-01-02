@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   Card,
   CardContent,
+  Collapse,
   Divider,
   List,
   ListItem,
@@ -11,6 +13,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { selectEstimate } from '../store/selectors';
 import { startOver } from '../store/quizSlice';
@@ -18,6 +21,7 @@ import { startOver } from '../store/quizSlice';
 export function ResultsScreen() {
   const dispatch = useAppDispatch();
   const estimate = useAppSelector(selectEstimate);
+  const [showDetails, setShowDetails] = useState(false);
 
   return (
     <Card>
@@ -36,30 +40,72 @@ export function ResultsScreen() {
 
         <Divider sx={{ mb: 2 }} />
 
-        <Typography variant="subtitle1" gutterBottom>
-          Breakdown
-        </Typography>
+        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="subtitle1" gutterBottom>
+            Services Included
+          </Typography>
+          <Stack
+            direction="row"
+            spacing={0.5}
+            onClick={() => setShowDetails((prev) => !prev)}
+            sx={{
+              alignItems: 'center',
+              cursor: 'pointer',
+              userSelect: 'none',
+              color: 'primary.main',
+              '&:hover': { opacity: 0.75 },
+            }}
+          >
+            <Typography
+              variant="caption"
+              sx={{ fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase' }}
+            >
+              Itemized Pricing
+            </Typography>
+            <ExpandMoreIcon
+              fontSize="small"
+              sx={{
+                transition: 'transform 0.2s ease',
+                transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)',
+              }}
+            />
+          </Stack>
+        </Stack>
         <List dense disablePadding>
           <ListItem disableGutters sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <ListItemText primary={estimate.baseFee.label} sx={{ flex: '1 1 auto' }} />
-            <Typography variant="body2">${estimate.baseFee.amount.toLocaleString()}</Typography>
+            <ListItemText primary="Services Selected" sx={{ flex: '1 1 auto' }} />
+            <Typography variant="body2" color="text.secondary">
+              {estimate.lineItems.length + 1} item{estimate.lineItems.length === 0 ? '' : 's'}
+            </Typography>
           </ListItem>
-          {estimate.lineItems.map((item) => (
-            <ListItem key={item.id} disableGutters sx={{ display: 'flex', justifyContent: 'space-between' }}>
-              <ListItemText
-                primary={`${item.label}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`}
-                sx={{ flex: '1 1 auto' }}
-              />
-              <Typography variant="body2">${item.amount.toLocaleString()}</Typography>
-            </ListItem>
-          ))}
         </List>
-
-        <Divider sx={{ my: 2 }} />
-        <Stack direction="row" sx={{ mb: 3, justifyContent: 'space-between' }}>
-          <Typography variant="subtitle1">Calculated Subtotal</Typography>
-          <Typography variant="subtitle1">${estimate.subtotal.toLocaleString()}</Typography>
-        </Stack>
+        <Collapse in={showDetails} unmountOnExit>
+          <List dense disablePadding>
+            <ListItem disableGutters sx={{ display: 'flex', justifyContent: 'space-between' }}>
+              <ListItemText primary={estimate.baseFee.label} sx={{ flex: '1 1 auto' }} />
+              <Typography variant="body2" sx={{ pl: 2, whiteSpace: 'nowrap' }}>
+                ${estimate.baseFee.amount.toLocaleString()}
+              </Typography>
+            </ListItem>
+            {estimate.lineItems.map((item) => (
+              <ListItem key={item.id} disableGutters sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                <ListItemText
+                  primary={`${item.label}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`}
+                  sx={{ flex: '1 1 auto' }}
+                />
+                <Typography variant="body2" sx={{ pl: 2, whiteSpace: 'nowrap' }}>
+                  ${item.amount.toLocaleString()}
+                </Typography>
+              </ListItem>
+            ))}
+          </List>
+          <Divider sx={{ my: 2 }} />
+          <Stack direction="row" sx={{ mb: 3, justifyContent: 'space-between' }}>
+            <Typography variant="subtitle1">Calculated Subtotal</Typography>
+            <Typography variant="subtitle1">${estimate.subtotal.toLocaleString()}</Typography>
+          </Stack>
+        </Collapse>
+        {!showDetails && <Box sx={{ mb: 3 }} />}
 
         <Alert severity="info" sx={{ mb: 3 }}>
           This is an estimate only, based on typical fees for the services selected. Your final
@@ -67,11 +113,24 @@ export function ResultsScreen() {
           tax situation.
         </Alert>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <Button variant="contained" color="primary" fullWidth href="mailto:contact@example.com">
+        <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Button
+            variant="contained"
+            color="primary"
+            size="large"
+            fullWidth
+            href="mailto:contact@example.com"
+            sx={{ py: 1.5, fontWeight: 700 }}
+          >
             Contact Us About This Estimate
           </Button>
-          <Button variant="outlined" color="secondary" fullWidth onClick={() => dispatch(startOver())}>
+          <Button
+            variant="text"
+            color="inherit"
+            size="small"
+            onClick={() => dispatch(startOver())}
+            sx={{ color: 'text.secondary', textDecoration: 'underline' }}
+          >
             Start Over
           </Button>
         </Stack>
